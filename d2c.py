@@ -1,12 +1,14 @@
 """MODE 1 - D2C / e-commerce: find the product API, normalize the catalog."""
 from __future__ import annotations
 
+import json
+import re
 import sys
 import tempfile
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse
 
-from api_discover import discover_apis, find_object_lists, pick, to_number
+from api_discover import discover_apis, find_object_lists, iter_entries, pick, to_number
 from har_capture import capture_har, playwright_available, polite_get, robots_allowed
 
 
@@ -104,8 +106,48 @@ def _product_list(data) -> list[dict]:
     return max(cands, key=len, default=[])
 
 
+SHOPIFY_META = "var meta = "
+SHOPIFY_CURRENCY_RE = re.compile(r'Shopify\.currency\s*=\s*\{"active":"([A-Z]{3})"')
+
+
+def _shopify_meta_row(p: dict, base: str, currency: str, fetched: str) -> dict:
+    """One product from Shopify's inline analytics blob. Prices are in cents; no stock/availability in it."""
+    variants = p.get("variants") or []
+    first = variants[0] if variants else {}
+    name, suffix = str(first.get("name") or ""), first.get("public_title")
+    title = name[: -len(f" - {suffix}")] if suffix and name.endswith(f" - {suffix}") else name
+    cents = [to_number(v.get("price")) for v in variants if to_number(v.get("price")) is not None]
+    return {"id": p.get("id"), "title": title or p.get("handle"), "handle": p.get("handle"),
+            "price": min(cents) / 100 if cents else None, "compare_at_price": None, "currency": currency,
+            "variants_count": len(variants), "stock": None, "available": None, "image_url": None,
+            "product_url": urljoin(base, f"/products/{p.get('handle')}"), "fetched_at": fetched}
+
+
+def products_from_shopify_meta(har, currency: str = "USD") -> tuple[list[dict], str | None]:
+    """Shopify server-renders `var meta = {"products": [...]}` on collection pages. Read it from captured HTML."""
+    for url, mime, text in iter_entries(har):
+        if "html" not in mime or SHOPIFY_META not in (text or ""):
+            continue
+        try:
+            meta, _ = json.JSONDecoder().raw_decode(text[text.index(SHOPIFY_META) + len(SHOPIFY_META):])
+        except ValueError:
+            continue
+        products = meta.get("products") if isinstance(meta, dict) else None
+        if products:
+            p = urlparse(url)
+            cur = (m.group(1) if (m := SHOPIFY_CURRENCY_RE.search(text)) else currency)
+            fetched = now_iso()
+            rows = [_shopify_meta_row(x, f"{p.scheme}://{p.netloc}", cur, fetched) for x in products]
+            return [r for r in rows if r["title"]], url
+    return [], None
+
+
 def products_from_har(har, currency: str = "USD") -> tuple[list[dict], str | None]:
-    """Use the #1 ranked API that actually contains products. Returns (rows, api_url)."""
+    """Shopify inline catalog first (canonical page data), else the #1 ranked API with products.
+    Returns (rows, source_url)."""
+    rows, src = products_from_shopify_meta(har, currency)
+    if rows:
+        return rows, src
     for cand in discover_apis(har):
         items = _product_list(cand["data"])
         if items:
