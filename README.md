@@ -1,0 +1,166 @@
+# Kai Reverse API Engineer: B2B + D2C competitor intelligence
+
+Most modern websites get their data from a JSON API or a Next.js data blob that runs behind the page. If you find that source, you can skip HTML scraping. You get clean, structured data you can export to CSV and compare week over week.
+
+One engine, two modes:
+
+| Mode | Tracks | Typical target |
+|---|---|---|
+| **b2b** (main) | plans, monthly/annual price, seats, limits, features, CTA, trial/free plan + **changelog** + **hiring count** | `competitor.com/pricing` |
+| **d2c** | products, price, compare-at, variants, stock, availability | `store.com/collections/all` |
+
+CLI only. Python 3.11+, stdlib + `requests` + (optional) `playwright`. No DB, no UI, no framework.
+
+---
+
+## Install
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+playwright install chromium        # optional: only for live capture
+```
+
+You don't need Playwright if you work from HAR files (`--har`). If it's missing, `capture` prints install instructions and exits. `b2b --url` falls back to a static fetch, which still finds `__NEXT_DATA__` and JSON-LD.
+
+## Quick start: B2B (3 commands)
+
+```bash
+python main.py b2b --har tests/sample-b2b.har --company AcmeCRM --out b2b_pricing.csv
+python main.py b2b-diff --old examples/week1-b2b.csv --new examples/week2-b2b.csv
+cat b2b_weekly_report.md
+```
+
+Live competitor: `python main.py b2b --url https://competitor.com/pricing --out b2b_pricing.csv`
+
+## Quick start: D2C (3 commands)
+
+```bash
+python main.py discover --har tests/sample-d2c.har
+python main.py d2c --har tests/sample-d2c.har --out products.csv
+python main.py diff --old last_week_products.csv --new products.csv
+```
+
+Live store: `python main.py d2c --url https://store.com/collections/all --out products.csv`. It tries Shopify `/products.json` and the WooCommerce Store API first, then falls back to browser capture.
+
+## All commands
+
+| Command | What it does |
+|---|---|
+| `capture --url URL [URL..] --out x.har` | Headless Chromium, auto-scroll, wait for network idle, save HAR |
+| `discover --har x.har` | Rank every JSON API in the HAR, with analytics and assets filtered out |
+| `d2c --url/--har --out products.csv` | Normalized product catalog → CSV + JSON |
+| `b2b --url/--har --out b2b.csv [--company X]` | Plans → CSV + JSON + `<out>.signals.json` (changelog, careers, pricing hash) |
+| `diff --old a.csv --new b.csv` | D2C report: NEW / REMOVED / PRICE CHANGED / STOCK CHANGED / SOLD OUT |
+| `b2b-diff --old a.csv --new b.csv` | B2B report: price, plans, features, limits, changelog, hiring spike |
+| `generate --har x.har [--rank 1] --out client.py` | Standalone Python client for the #N API, with pagination auto-detected |
+| `run --config config.yaml --out out.csv` | Picks the mode from the config |
+
+### How discovery scores APIs
+
+Before scoring, it keeps only responses whose mimeType contains `json`. It drops `.png/.jpg/.svg/.css/.js/.woff` and analytics/gtm/facebook/google-analytics/sentry/hotjar (and a few more). Then:
+- +10 for a URL containing `/api/`, `/products`, `/pricing`, `/plans` or `graphql`
+- +10 for a list of objects with title/name and price/amount
+- +5 for variants/inventory **or** plans/features/limits
+- +5 if the list has more than 3 items
+
+### B2B source priority
+
+1. A `/api/pricing` or `/api/plans` style JSON response
+2. The `__NEXT_DATA__` blob in the HTML
+3. The `window.__DATA__` blob
+4. JSON-LD `Offer`s
+5. Fallback: any plan-shaped list in any HAR JSON
+
+HTML card scraping is deliberately not implemented. Every source above is structured data.
+
+## How to get a HAR manually
+
+Use this when a site blocks headless browsers, or when you want to see exactly what loaded.
+
+1. Open the page in Chrome → **DevTools** (`Cmd+Opt+I` / `F12`) → **Network** tab.
+2. Tick **Preserve log**, then reload the page. Scroll to the bottom and click the monthly/annual toggle so every API call fires.
+3. Optional: set the filter to **Fetch/XHR** to check that JSON calls appear.
+4. Right-click any request → **Save all as HAR with content**. In newer Chrome, use the ⬇ download icon in the Network toolbar.
+5. Run `python main.py discover --har saved.har`.
+
+Firefox: Network tab → ⚙ → **Save All As HAR**. Safari: Develop → Show Web Inspector → Network → **Export**.
+
+> A HAR contains your cookies and auth headers. Don't share raw HAR files. The client generator strips `Authorization`, `Cookie`, `*token*`, `*api-key*` and similar headers, and warns you when it does.
+
+## Example outputs
+
+**B2B** (`examples/example_b2b_pricing.csv`)
+
+| company | plan_name | monthly_price | annual_price_per_month | seats_included | limits | features_list | cta_text | has_free_trial |
+|---|---|---|---|---|---|---|---|---|
+| AcmeCRM | Starter | 49 | 39 | 3 | contacts=1000; api_calls_per_month=10000 | Email sequences \| Basic reporting \| Chrome extension | Start free trial | true |
+| AcmeCRM | Growth | 99 | 79 | 10 | contacts=10000; … | … \| Salesforce sync \| A/B testing | Start free trial | true |
+| AcmeCRM | Enterprise | Custom | Custom | | contacts=unlimited; … | Everything in Growth \| SSO / SAML \| … | Talk to sales | false |
+
+**B2B weekly report** (`examples/example_b2b_weekly_report.md`)
+
+```
+## PRICE CHANGED
+- Growth: $99 -> $129 (+30%)
+## FEATURE ADDED
+- Growth added "SSO / SAML"
+## LIMIT CHANGED
+- Starter: 3 seats -> 2 seats
+## NEW CHANGELOG
+- 2026-12-16: Usage-based pricing for API calls
+## HIRING SPIKE
+- Open roles: 4 -> 11 (+7)
+```
+
+**D2C** (`examples/example_products.csv`)
+
+| id | title | price | compare_at_price | variants_count | stock | available |
+|---|---|---|---|---|---|---|
+| 1001 | Merino Crew Tee | 39 | 49 | 2 | 20 | true |
+| 1002 | Trail Runner 2 | 129 | | 3 | 8 | true |
+| 1003 | Canvas Weekender Bag | 89 | 110 | 1 | 0 | false |
+
+All sample data is fake (`*.test` domains).
+
+## Weekly tracking workflow
+
+```bash
+# one folder per competitor, one dated snapshot per week
+python main.py run --config acme.yaml --out data/acme/2026-12-10.csv
+# next week
+python main.py run --config acme.yaml --out data/acme/2026-12-17.csv
+python main.py b2b-diff --old data/acme/2026-12-10.csv --new data/acme/2026-12-17.csv --out data/acme/report-2026-12-17.md
+```
+
+To automate it, add a cron entry such as `0 8 * * 1 cd /path && .venv/bin/python main.py run --config acme.yaml --out data/acme/$(date +\%F).csv`.
+
+`b2b` reads its own previous `<out>.signals.json`, so `pricing_page_changed` flips to `true` when the plan data hash changes between runs to the same output path. `b2b-diff` automatically picks up `<old>.signals.json` and `<new>.signals.json` if they exist. That is how it reports changelog items and hiring spikes.
+
+## Tests
+
+```bash
+python -m unittest discover -s tests      # or: pytest
+```
+
+## Assumptions
+
+- **Enterprise / "Contact sales" pricing** is written as `Custom`. That covers a null price together with a "custom/contact/talk to sales/quote" label or CTA.
+- **`annual_price_per_month`**: if the source gives a yearly total, or a value more than 2× the monthly price, the tool divides it by 12.
+- **`has_free_plan`** is company-wide: `true` on every row if any plan costs 0 or has "free" in its name.
+- **`has_free_trial`** is `true` if the plan has a trial flag, `trial_days > 0`, or a CTA that mentions "trial".
+- **`limits`** are flattened to `key=value; key=value`, and **`features_list`** is pipe-separated (`a | b | c`).
+- **Currency**: Shopify `/products.json` does not include currency, so the tool uses `--currency` (default USD) or the `currency:` value in the config.
+- **`stock`** is the sum of `inventory_quantity` when the API exposes it, and blank otherwise. `available` is `true` if any variant is available.
+- **Hiring spike** means open roles grew by at least 25% **and** by at least 3. Smaller moves appear as `HIRING CHANGE`.
+- **Changelog / careers** are found by URL pattern (`changelog|updates|release-notes`, `careers|jobs|greenhouse|lever|ashby…`). Many careers pages load Greenhouse or Lever with JS, so you need Playwright or a manual HAR to catch them.
+- **Config**: `config.yaml` is read with PyYAML if it's installed. Otherwise a built-in parser handles the simple two-level format shown in the examples. This keeps the dependency list at `requests` + `playwright`.
+- **robots.txt** is checked before every live fetch, and disallowed URLs are skipped.
+
+## Disclaimer
+
+**For public pricing and product intelligence only.** Check each site's **Terms of Service** and **robots.txt** before you run this tool against it. The tool does **not** bypass logins, paywalls or CAPTCHAs, and it does not call private or authenticated APIs. It stops if a site disallows the request. It also sends a 1-second delay between requests, makes at most 3 retries, and identifies itself with the user-agent `Kai-Reverse-API-Engineer`. You are responsible for how you use it.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

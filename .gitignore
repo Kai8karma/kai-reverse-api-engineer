@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.har
+!tests/*.har
+out*.csv
+out*.json
+data/
+LINKEDIN-POST.md
+.pytest_cache/

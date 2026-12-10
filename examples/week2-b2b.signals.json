@@ -1,0 +1,29 @@
+{
+  "fetched_at": "2026-12-17T15:55:39+00:00",
+  "pricing_hash": "9b1c22e0f4a7d311",
+  "pricing_page_changed": true,
+  "changelog_items": [
+    {
+      "date": "2026-12-16",
+      "title": "Usage-based pricing for API calls"
+    },
+    {
+      "date": "2026-12-14",
+      "title": "SSO now on Growth plan"
+    },
+    {
+      "date": "2026-12-08",
+      "title": "AI email writer GA"
+    },
+    {
+      "date": "2026-12-01",
+      "title": "HubSpot two-way sync"
+    },
+    {
+      "date": "2026-11-24",
+      "title": "New reporting dashboards"
+    }
+  ],
+  "careers_count": 11,
+  "pricing_source": "pricing-api"
+}

@@ -1,0 +1,7 @@
+# D2C / e-commerce competitor - weekly catalog, price and stock tracking
+competitor_name: "Competitor Store"
+mode: "d2c"
+currency: "USD"   # Shopify /products.json does not expose currency
+urls:
+  collection: "https://competitor-store.com/collections/all"
+schedule: "weekly"

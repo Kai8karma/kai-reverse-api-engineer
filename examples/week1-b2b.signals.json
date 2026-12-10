@@ -1,0 +1,29 @@
+{
+  "fetched_at": "2026-12-10T15:55:39+00:00",
+  "pricing_hash": "3ef09929783a84da",
+  "pricing_page_changed": false,
+  "changelog_items": [
+    {
+      "date": "2026-12-08",
+      "title": "AI email writer GA"
+    },
+    {
+      "date": "2026-12-01",
+      "title": "HubSpot two-way sync"
+    },
+    {
+      "date": "2026-11-24",
+      "title": "New reporting dashboards"
+    },
+    {
+      "date": "2026-11-17",
+      "title": "Bulk enrichment API"
+    },
+    {
+      "date": "2026-11-10",
+      "title": "Team permissions"
+    }
+  ],
+  "careers_count": 4,
+  "pricing_source": "pricing-api"
+}

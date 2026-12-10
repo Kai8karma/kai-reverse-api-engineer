@@ -1,0 +1,9 @@
+# B2B / SaaS competitor - weekly pricing + changelog + hiring tracking
+competitor_name: "Competitor"
+mode: "b2b" # or "d2c"
+currency: "USD"   # fallback if the pricing API does not state one
+urls:
+  pricing: "https://competitor.com/pricing"
+  changelog: "https://competitor.com/changelog"
+  careers: "https://competitor.com/careers"
+schedule: "weekly"

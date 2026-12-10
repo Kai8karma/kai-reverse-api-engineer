@@ -1,0 +1,4 @@
+id,title,handle,price,compare_at_price,currency,variants_count,stock,available,image_url,product_url,fetched_at
+1001,Merino Crew Tee,merino-crew-tee,39,49,USD,2,20,true,https://shop.examplegoods.test/img/tee.jpg,https://shop.examplegoods.test/products/merino-crew-tee,2026-12-10T15:55:39+00:00
+1002,Trail Runner 2,trail-runner-2,129,,USD,3,8,true,https://shop.examplegoods.test/img/shoe.jpg,https://shop.examplegoods.test/products/trail-runner-2,2026-12-10T15:55:39+00:00
+1003,Canvas Weekender Bag,canvas-weekender-bag,89,110,USD,1,0,false,https://shop.examplegoods.test/img/bag.jpg,https://shop.examplegoods.test/products/canvas-weekender-bag,2026-12-10T15:55:39+00:00

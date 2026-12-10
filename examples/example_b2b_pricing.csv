@@ -1,0 +1,4 @@
+company,plan_name,monthly_price,annual_price_per_month,currency,billing_cycle,seats_included,limits,features_list,cta_text,has_free_trial,has_free_plan,fetched_at,source_url
+AcmeCRM,Starter,49,39,USD,monthly|annual,3,contacts=1000; api_calls_per_month=10000,Email sequences | Basic reporting | Chrome extension,Start free trial,true,false,2026-12-10T15:55:39+00:00,https://www.acmecrm.test/api/pricing
+AcmeCRM,Growth,99,79,USD,monthly|annual,10,contacts=10000; api_calls_per_month=100000,Email sequences | Advanced reporting | Chrome extension | Salesforce sync | A/B testing,Start free trial,true,false,2026-12-10T15:55:39+00:00,https://www.acmecrm.test/api/pricing
+AcmeCRM,Enterprise,Custom,Custom,USD,,,contacts=unlimited; api_calls_per_month=unlimited,Everything in Growth | SSO / SAML | Audit logs | Dedicated CSM,Talk to sales,false,false,2026-12-10T15:55:39+00:00,https://www.acmecrm.test/api/pricing
