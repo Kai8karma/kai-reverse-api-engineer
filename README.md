@@ -55,6 +55,7 @@ Live store: `python main.py d2c --url https://store.com/collections/all --out pr
 | `b2b-diff --old a.csv --new b.csv` | B2B report: price, plans, features, limits, changelog, hiring spike |
 | `generate --har x.har [--rank 1] --out client.py` | Standalone Python client for the #N API, with pagination auto-detected |
 | `run --config config.yaml --out out.csv` | Picks the mode from the config |
+| `brief --watchlist DIR` | Daily brief: snapshot every target, report only what changed, with Impact and Response |
 
 ### How discovery scores APIs
 
@@ -152,6 +153,37 @@ python main.py b2b-diff --old data/acme/2026-12-10.csv --new data/acme/2026-12-1
 To automate it, add a cron entry such as `0 8 * * 1 cd /path && .venv/bin/python main.py run --config acme.yaml --out data/acme/$(date +\%F).csv`.
 
 `b2b` reads its own previous `<out>.signals.json`, so `pricing_page_changed` flips to `true` when the plan data hash changes between runs to the same output path. `b2b-diff` automatically picks up `<old>.signals.json` and `<new>.signals.json` if they exist. That is how it reports changelog items and hiring spikes.
+
+## Daily Competitor Brief
+
+Point it at a folder of competitor configs. Each run saves a dated snapshot per target, compares it with the last one, and writes `briefs/YYYY-MM-DD.md` that lists **only what changed**:
+
+```bash
+cp -R watchlist.example watchlist   # one config.yaml per competitor, b2b or d2c (same format as `run`)
+python main.py brief --watchlist watchlist
+```
+
+Every change gets four lines, sorted by priority (price and plan changes first, noise last):
+
+```markdown
+### 1. PRICE DOWN: Pro: $50 -> $40 (-20%)
+- **Impact:** Expect price pressure in head-to-head deals.
+- **Response:** Give sales a value comparison before buyers ask. Check whether the cut is a promo or permanent.
+- **Source:** https://competitor.com/pricing
+```
+
+- **No LLM.** Impact and Response come from fixed rules in `brief.py`, so the same input always gives the same brief. Edit the rules to match your playbook.
+- **Intel, not instructions.** Nothing acts on a change. Every response needs a human yes.
+- **First run = baseline.** Changes start from the second run. Re-running on the same day still compares against the previous day.
+- **One broken target never kills the brief.** It is listed under "Failed" and the rest still run.
+- Stock changes collapse to one summary line.
+- **Shopify stores** rate-limit `/products.json` for non-browser clients. With Playwright installed, the D2C capture reads the catalog that Shopify server-renders into the collection page. That gives price, new and removed products. It does not include stock or sold-out, because the page does not expose them.
+
+Schedule it daily with cron (on macOS, cron needs Full Disk Access to reach Desktop or Documents):
+
+```bash
+0 8 * * * cd /path/to/kai-reverse-api-engineer && .venv/bin/python main.py brief --watchlist watchlist
+```
 
 ## Tests
 
