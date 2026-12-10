@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Kai Reverse API Engineer - B2B + D2C competitor intelligence CLI.
 
-Subcommands: capture, discover, d2c, b2b, diff, b2b-diff, generate, run
+Subcommands: capture, discover, d2c, b2b, diff, b2b-diff, generate, run, brief
 """
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pathlib import Path
 
 import b2b
 import b2b_diff
+import brief
 import d2c
 import diff
 from api_discover import count_noise, discover_apis, print_ranking
@@ -137,6 +138,15 @@ def cmd_run(a) -> None:
         run_b2b(urls.get("pricing"), a.har, a.out, cfg.get("competitor_name"), cfg.get("currency", "USD"), urls)
 
 
+def cmd_brief(a) -> None:
+    paths = sorted(Path(a.watchlist).glob("*.yaml")) if Path(a.watchlist).is_dir() else [Path(a.watchlist)]
+    if not paths:
+        sys.exit(f"No *.yaml configs in {a.watchlist}")
+    path, text = brief.run_brief([load_config(str(p)) for p in paths], a.snapshots, a.out_dir, a.date)
+    print(text)
+    print(f"  -> {path}")
+
+
 # ---------------------------------------------------------------- argparse
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="main.py", description=__doc__,
@@ -190,6 +200,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--har", help="optional: use an existing HAR instead of capturing")
     s.add_argument("--out", default="out.csv")
     s.set_defaults(fn=cmd_run)
+
+    s = sub.add_parser("brief", help="daily brief: snapshot every watchlist target, report only what changed")
+    s.add_argument("--watchlist", required=True, help="folder of config.yaml files (or one file)")
+    s.add_argument("--snapshots", default="snapshots", help="where dated snapshots live")
+    s.add_argument("--out-dir", default="briefs", help="where briefs/YYYY-MM-DD.md is written")
+    s.add_argument("--date", help="override today's date (YYYY-MM-DD), for backfills and tests")
+    s.set_defaults(fn=cmd_brief)
     return p
 
 

@@ -1,0 +1,5 @@
+competitor_name: "Allbirds"
+mode: "d2c"
+currency: "USD"
+urls:
+  collection: "https://www.allbirds.com/collections/mens"

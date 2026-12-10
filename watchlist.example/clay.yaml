@@ -1,0 +1,6 @@
+# One file per competitor. Same format as `run` configs.
+competitor_name: "Clay"
+mode: "b2b"
+currency: "USD"
+urls:
+  pricing: "https://www.clay.com/pricing"
