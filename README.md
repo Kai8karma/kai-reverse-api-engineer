@@ -71,8 +71,9 @@ Before scoring, it keeps only responses whose mimeType contains `json`. It drops
 3. The `window.__DATA__` blob
 4. JSON-LD `Offer`s
 5. Fallback: any plan-shaped list in any HAR JSON
+6. **Last resort:** pricing cards in server-rendered HTML (`html_cards.py`). This is for Webflow or WordPress sites that have no JSON source at all. It finds the cards by class or `data-` attributes, so check its output against the live page.
 
-HTML card scraping is deliberately not implemented. Every source above is structured data.
+The changelog follows the same order: JSON first, then dated entries in the HTML. Careers counts come from ATS JSON, which covers Greenhouse, Lever, Ashby and Workable.
 
 ## How to get a HAR manually
 
@@ -122,6 +123,21 @@ Firefox: Network tab → ⚙ → **Save All As HAR**. Safari: Develop → Show W
 | 1003 | Canvas Weekender Bag | 89 | 110 | 1 | 0 | false |
 
 All sample data is fake (`*.test` domains).
+
+## Real run: clay.com (2026-12-10)
+
+```bash
+python main.py b2b --url https://www.clay.com/pricing --company Clay --out data/clay/b2b.csv
+```
+
+Result: one command, about 85 seconds, 6 pages captured.
+
+- **No pricing API.** Clay's site is built on Webflow, and the only JSON calls are analytics. Sources 1–5 come up empty, so the plans come from the HTML-card fallback.
+- **5 plans:** Free $0 · Flex $50/mo (monthly only) · Launch $167/mo · Growth $446/mo · Enterprise Custom. Each has its features, CTA and trial flag.
+- **Launch and Growth headline prices are billed annually.** The page's own FAQ says "starting at $185" and "$495" per month, which is 10% higher. The tool marks these rows `billing_cycle = toggle (displayed price may be annual-billed)` and does not guess.
+- **Credits are priced separately** through per-card dropdowns. Those dropdowns are deliberately left out of `monthly_price`.
+- **Changelog:** 5 weekly "Product Roundup" entries, the latest dated 2026-12-07.
+- **Careers:** 61 open roles, read from Ashby's job-board JSON.
 
 ## Weekly tracking workflow
 

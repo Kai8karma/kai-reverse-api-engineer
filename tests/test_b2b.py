@@ -73,6 +73,38 @@ class TestB2BFallbacks(unittest.TestCase):
         self.assertEqual((rows[0]["plan_name"], rows[0]["monthly_price"], rows[0]["currency"]), ("Team", 15, "EUR"))
 
 
+class TestHtmlFallbacks(unittest.TestCase):
+    CARDS = """<main>
+      <div class="pricing_card" data-card="Free"><h3>Free</h3><div>Free</div>
+        <ul><li>Unlimited seats</li><li>100 credits/mo</li></ul><a href="/s">Start for free</a></div>
+      <div class="pricing_card"><h3>Pro</h3><div class="price_tag">Monthly only</div><div>$50/mo</div>
+        <select><option>$999/mo</option></select><ul><li>Webhooks</li></ul><a href="/t">Start 14-day trial</a></div>
+      <div class="pricing_card"><h3>Enterprise</h3><div>Custom</div><ul><li>SSO / SAML</li></ul>
+        <a href="/d">Get a demo</a></div></main>"""
+
+    def test_pricing_cards(self):
+        rows, sig = b2b.extract_from_har(html_har("https://x.test/pricing", self.CARDS))
+        self.assertEqual(sig["pricing_source"], "html-cards")
+        by = {r["plan_name"]: r for r in rows}
+        self.assertEqual((by["Free"]["monthly_price"], by["Pro"]["monthly_price"], by["Enterprise"]["monthly_price"]),
+                         (0, 50, "Custom"))
+        self.assertEqual(by["Pro"]["billing_cycle"], "monthly")
+        self.assertTrue(by["Pro"]["has_free_trial"])
+        self.assertTrue(by["Free"]["has_free_plan"])
+        self.assertEqual(by["Enterprise"]["features_list"], "SSO / SAML")
+
+    def test_single_card_is_not_a_pricing_table(self):
+        html = '<div class="plan-card"><h3>Pro</h3><div>$9/mo</div></div>'
+        self.assertEqual(b2b.extract_from_har(html_har("https://x.test/", html))[0], [])
+
+    def test_html_changelog(self):
+        page = ("<main><div><p>Dec 07, 2026</p><h3>Roundup week of November 30, 2026</h3></div>"
+                "<div><p>2026-11-30</p><h2>Agent plugin</h2></div></main>")
+        items = b2b.changelog_from_html(page)
+        self.assertEqual(items, [{"date": "2026-12-07", "title": "Roundup week of November 30, 2026"},
+                                 {"date": "2026-11-30", "title": "Agent plugin"}])
+
+
 class TestB2BDiff(unittest.TestCase):
     def test_example_weeks(self):
         ch = b2b_diff.diff_b2b(read_csv(EX / "week1-b2b.csv"), read_csv(EX / "week2-b2b.csv"),

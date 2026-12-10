@@ -74,3 +74,32 @@ def plans_from_html(page: str) -> list[dict]:
             seen.add(card["name"].lower())
             plans.append(card)
     return plans if len(plans) >= 2 else []  # one stray "card" is not a pricing table
+
+
+DATE_RE = re.compile(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? (\d{1,2}),? (20\d\d)\b|\b(20\d\d)-(\d\d)-(\d\d)\b")
+MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov",
+                                      "dec"), 1)}
+
+
+def _iso(m: re.Match) -> str:
+    if m.group(4):
+        return f"{m.group(4)}-{m.group(5)}-{m.group(6)}"
+    return f"{m.group(3)}-{MONTHS[m.group(1).lower()[:3]]:02d}-{int(m.group(2)):02d}"
+
+
+def changelog_from_html(page: str) -> list[dict]:
+    """[{date, title}] from a server-rendered changelog: each date + the next heading after it, newest first."""
+    main = page[page.find("<main"):] if "<main" in page else page
+    main = DROP_BLOCKS_RE.sub(" ", main)
+    items, seen = [], set()
+    for m in DATE_RE.finditer(main):
+        node_start, node_end = main.rfind(">", 0, m.start()) + 1, main.find("<", m.end())
+        if main[node_start:node_end].strip() != m.group(0):
+            continue  # only standalone date labels, not dates inside titles/attributes/URLs
+        head = HEADING_RE.search(main, m.end(), m.end() + 4000)
+        title = _text(head.group(1)) if head else ""
+        key = (_iso(m), title)
+        if title and key not in seen:
+            seen.add(key)
+            items.append({"date": key[0], "title": title})
+    return sorted(items, key=lambda x: x["date"], reverse=True)

@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 from api_discover import find_object_lists, is_noise, iter_entries, iter_json, pick, to_number
-from html_cards import plans_from_html
+from html_cards import changelog_from_html, plans_from_html
 from har_capture import capture_har, fetch_pages_as_har, playwright_available
 
 PRICING_URL_RE = re.compile(r"/api/.*(pricing|plans?)|/(pricing|plans?)(\.json|/|\?|$)", re.I)
@@ -225,6 +225,9 @@ def _changelog(har) -> list[dict]:
                 items = [{"date": str(pick(x, *DATE_KEYS, default=""))[:10],
                           "title": str(pick(x, "title", "name", "headline", default=""))} for x in lst]
                 return sorted(items, key=lambda x: x["date"], reverse=True)[:5]
+    for url, mime, text in iter_entries(har):  # HTML fallback (Webflow/WordPress changelogs)
+        if "html" in mime and CHANGELOG_URL_RE.search(url) and (items := changelog_from_html(text)):
+            return items[:5]
     return []
 
 
@@ -236,7 +239,8 @@ def _careers_count(har) -> int | None:
         for lst in find_object_lists(data):
             s = lst[0]
             if any(k in s for k in ("title", "text", "name")) and \
-                    any(k in s for k in ("location", "department", "absolute_url", "hostedUrl", "team", "jobUrl")):
+                    any(k in s for k in ("location", "locationName", "department", "departmentName", "absolute_url",
+                                       "hostedUrl", "team", "teamId", "jobUrl", "employmentType")):
                 best = max(best or 0, len(lst))
     return best
 
