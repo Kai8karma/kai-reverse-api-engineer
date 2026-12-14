@@ -116,7 +116,7 @@ def snapshot_target(cfg: dict, root: Path, today: str) -> dict:
         if not rows:
             raise RuntimeError("no products found")
         write_csv(rows, str(out), D2C_COLUMNS)
-        changes = diff.diff_products(read_csv(str(prev)), rows) if prev else None
+        changes = diff.diff_products(read_csv(str(prev)), read_csv(str(out))) if prev else None
         source = url or src
     else:
         url = urls.get("pricing")
@@ -127,7 +127,7 @@ def snapshot_target(cfg: dict, root: Path, today: str) -> dict:
             raise RuntimeError("no pricing plans found")
         write_csv(rows, str(out), B2B_COLUMNS)
         write_json(sig, sibling(str(out), ".signals.json"))
-        changes = b2b_diff.diff_b2b(read_csv(str(prev)), rows, prev_sig, sig) if prev else None
+        changes = b2b_diff.diff_b2b(read_csv(str(prev)), read_csv(str(out)), prev_sig, sig) if prev else None
         source = url or rows[0].get("source_url")
 
     return {"name": name, "mode": mode, "source": source, "count": len(rows),

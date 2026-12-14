@@ -65,6 +65,18 @@ class TestBrief(unittest.TestCase):
         self.assertIn("## No change", text)
         self.assertIn("- AcmeCRM (vs 2026-12-09)", text)
 
+    def test_empty_fields_are_not_changes(self):
+        # Pricing cards with no annual price (Clay on 2026-12-14): None today vs "" from yesterday's CSV.
+        html = ('<main><div class="pricing_card"><h3>Free</h3><div>Free</div><ul><li>A</li></ul></div>'
+                '<div class="pricing_card"><h3>Pro</h3><div>$50/mo</div><ul><li>B</li></ul></div></main>')
+        har = {"log": {"entries": [{"request": {"url": "https://x.test/pricing", "headers": []},
+                                    "response": {"content": {"mimeType": "text/html", "text": html}}}]}}
+        cfg = {"competitor_name": "Cards Co", "mode": "b2b", "har": har}
+        self.run_day("2026-12-09", (cfg,))
+        _, text = self.run_day("2026-12-10", (cfg,))
+        self.assertIn("Nothing changed", text)
+        self.assertNotIn("n/a -> n/a", text)
+
     def test_same_day_rerun_diffs_against_previous_day(self):
         self.run_day("2026-12-09")
         self.run_day("2026-12-10")

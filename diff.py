@@ -19,6 +19,10 @@ def _truthy(v) -> bool:
     return str(v).strip().lower() in ("true", "1", "yes")
 
 
+def _known(v) -> bool:
+    return str(v).strip().lower() in ("true", "1", "yes", "false", "0", "no")
+
+
 def diff_products(old: list[dict], new: list[dict]) -> dict[str, list[str]]:
     """Compare two product snapshots. Returns {section: [lines]}."""
     o, n = {_key(r): r for r in old}, {_key(r): r for r in new}
@@ -37,6 +41,8 @@ def diff_products(old: list[dict], new: list[dict]) -> dict[str, list[str]]:
         sa, sb = to_number(a.get("stock")), to_number(b.get("stock"))
         if sa is not None and sb is not None and sa != sb:
             out["STOCK CHANGED"].append(f"{b['title']}: {sa:.0f} -> {sb:.0f}")
+        if not (_known(a.get("available")) and _known(b.get("available"))):
+            continue  # availability unknown on one side (e.g. Shopify's inline catalog): no stock signal
         if _truthy(a.get("available")) and not _truthy(b.get("available")):
             out["SOLD OUT"].append(b["title"])
         elif not _truthy(a.get("available")) and _truthy(b.get("available")):

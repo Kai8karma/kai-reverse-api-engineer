@@ -45,5 +45,17 @@ class TestShopifyMeta(unittest.TestCase):
         self.assertTrue(src.startswith("https://cdn.widget.test"))
 
 
+class TestUnknownAvailability(unittest.TestCase):
+    def test_unknown_to_known_is_not_a_stock_change(self):
+        import diff
+        old = [{"id": "1", "title": "A", "price": "10", "available": ""},
+               {"id": "2", "title": "B", "price": "10", "available": "true"}]
+        new = [{"id": "1", "title": "A", "price": "10", "available": "true"},
+               {"id": "2", "title": "B", "price": "10", "available": "false"}]
+        ch = diff.diff_products(old, new)
+        self.assertEqual(ch["BACK IN STOCK"], [])      # blank (unknown) -> true: no signal
+        self.assertEqual(ch["SOLD OUT"], ["B"])        # true -> false: real signal
+
+
 if __name__ == "__main__":
     unittest.main()
